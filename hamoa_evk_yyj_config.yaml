@@ -1,0 +1,12 @@
+# Board config for sheepdog-slave --board-config
+#
+# dtb      : dtb filename under arch/<arch>/boot/dts/<vendor>/
+# need_efi : if true, call efi_image.sh after compile to produce efi.bin and dtb.bin
+#
+# hamoa-evk-yyj: Hamoa EVK on the doc-only x1e80100yyj SoC description
+# (kernel tree linux-next-x1e80100yyj, branch x1e80100yyj). There is no
+# UFS support yet, so rootfs_lable is left unset and the kernel stays in
+# the initramfs instead of waiting for PARTLABEL=Rootfs.
+
+dtb: hamoa-evk-yyj.dtb
+need_efi: true

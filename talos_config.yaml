@@ -3,6 +3,6 @@
 # dtb      : dtb filename under arch/<arch>/boot/dts/<vendor>/
 # need_efi : if true, call efi_image.sh after compile to produce efi.bin and dtb.bin
 
-dtb: qcs615-ride.dtb
+dtb: qcs615-ride.dtb          # non-EL2: firmware boots via Gunyah
 need_efi: true
 rootfs_lable: rootfs

@@ -6,6 +6,7 @@ import yaml
 import glob, git, shutil, re, gzip
 
 workspace = ""
+out_dir = ""    # per-build outputs (ramdisk/, ramdisk.gz, boot.img, efi/dtb.bin)
 
 
 def sheepdog_normalize(file_path, base_path=None):
@@ -235,13 +236,12 @@ def make_ramdisk(kernel_components):
     ramdisk_url = config["DEVICE"]["ramdisk_url"]
     ramdisk_adds = config["DEVICE"]["ramdisk_add"].split()
     # ramdisk_adds = [f"{compile_path}/modules_dir", ramdisk_adds]
-    clean_ramdisk = f"{workspace}/test_initrd.cpio.gz"  # adb/watchdog/mount rootfs
-    #clean_ramdisk = f"{workspace}/xin_watchdog_ramdisk.gz" 
-    #clean_ramdisk = f"{workspace}/upstream_adb_ramdisk.gz" # adb/watchdog
+    #clean_ramdisk = f"{workspace}/test_initrd.cpio.gz"  # adb/watchdog/mount rootfs
+    clean_ramdisk = f"{workspace}/upstream_adb_ramdisk.gz" # adb/watchdog
 
-    dest_dir = workspace
+    dest_dir = out_dir
     dest_ramdisk = f"{dest_dir}/ramdisk.gz"
-    tmp_ramdisk_dir = f"{workspace}/ramdisk"
+    tmp_ramdisk_dir = f"{out_dir}/ramdisk"
 
     if not os.access(clean_ramdisk, os.F_OK):
         exec_shell_cmd(f"wget -O {clean_ramdisk} {ramdisk_url}")
@@ -262,7 +262,7 @@ def make_ramdisk(kernel_components):
             if not ramdisk_add:
                 logging.error(f"{ramdisk_add} not exists")
                 raise FileNotFoundError(f"path: {ramdisk_add} provided not exist")
-#
+
             # Fixme: Because dash can't catch error in pipeline, so this cmd error can't catch correctly.
             cmd = f"rsync -avHA {ramdisk_add}/ {tmp_ramdisk_dir}/"
             exec_shell_cmd(cmd)
@@ -282,7 +282,7 @@ def build_boot_image(kernel_components):
     cmd += " --cmdline " + '"' + kernel_components["cmdline"] + '"'
     cmd += " --ramdisk " + kernel_components["ramdisk"]
     cmd += " --base 0x80000000 --pagesize 4096"
-    cmd += f" --output {workspace}/boot.img"
+    cmd += f" --output {out_dir}/boot.img"
 
     try:
         logging.debug(f"Build boot image command: {cmd}")
@@ -488,7 +488,7 @@ def compile():
     kernel_components = {
         "kernel_image": f"{compile_path}/arch/{arch}/boot/Image",
         "dtb": [f"{compile_path}/arch/{arch}/boot/dts/{vendor}/{dev_name}.dtb"],
-        "ramdisk": f"{workspace}/ramdisk.gz",
+        "ramdisk": f"{out_dir}/ramdisk.gz",
         "cmdline": dev_info["cmdline"],
     }
 
@@ -591,8 +591,10 @@ def run_efi_image(kernel_path):
 
     logging.info(f"run_efi_image: kernel={kernel_image}, dtb={dtb_path}, rootfs_lable={rootfs_lable!r}")
     rootfs_arg = f" --rootfs-lable {rootfs_lable}" if rootfs_lable else ""
+    # Without --out-dir keep the legacy layout (<tool_path>/images, ramdisk from workspace)
+    out_arg = f" --ramdisk {out_dir}/ramdisk.gz --output {out_dir}" if args.out_dir else ""
     exec_shell_cmd(
-        f"bash {efi_script} --kernel {kernel_image} --dtb {dtb_path}{rootfs_arg}",
+        f"bash {efi_script} --kernel {kernel_image} --dtb {dtb_path}{rootfs_arg}{out_arg}",
         interactive=True,
     )
 
@@ -661,6 +663,16 @@ def parse_options():
         metavar="BOARD_YAML",
         help="path to a board yaml config file (e.g. talos_config.yaml) describing dtb and efi options",
     )
+    parser.add_argument(
+        "--out-dir",
+        type=str,
+        dest="out_dir",
+        default=None,
+        metavar="DIR",
+        help="directory for build outputs (ramdisk/, ramdisk.gz, boot.img, efi.bin, dtb.bin); "
+             "give each board its own dir to build several boards in parallel "
+             "(default: current directory, efi/dtb.bin in <sheepdog>/images)",
+    )
     args = parser.parse_args()
 
 
@@ -671,8 +683,11 @@ def env_init():
 
 
 def initialize():
+    global out_dir
     env_init()
     parse_options()
+    out_dir = sheepdog_normalize(args.out_dir) if args.out_dir else workspace
+    os.makedirs(out_dir, exist_ok=True)
     parse_config()
     log_init()
     logging.info("initialize finished")

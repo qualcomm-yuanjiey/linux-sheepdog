@@ -9,3 +9,36 @@ boot.img
 efi.bin
 uki.efi
 .vscode-ctags
+# ---- Local workspace data (keep only sheepdog source: *.py, *.sh, *.ini,
+# ---- *_config.yaml, README/doc) ----
+
+# kernel trees / worktrees built in this workspace
+linux-next/
+linux-next-*/
+msm/
+knp_display/
+wt-dpu-irq/
+
+# docs, firmware and analysis material
+Chip_doc/
+firmware/
+ec_fan/
+analyse_txt/
+
+# build outputs (sheepdog-slave --out-dir images/<board>, ramdisk staging)
+images/
+ramdisk/
+*.img
+*.bin
+
+# kernel config temp files left by merge_config.sh / sed
+.config
+.tmp.config.*
+.merge_tmp.config.*
+sed??????
+
+# logs and caches
+compile_log
+yyj_compile_log
+log.txt
+__pycache__/
